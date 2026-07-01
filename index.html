@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<style>
+  :root{
+    --paper:#EDF0F2;
+    --card:#FFFFFF;
+    --ink:#1D2733;
+    --ink-soft:#54606E;
+    --ink-faint:#8B95A1;
+    --border:#C7CFD6;
+    --border-soft:#DDE2E7;
+    --teal:#1E6E64;
+    --teal-soft:#E3F0EE;
+    --amber:#C9821B;
+    --amber-soft:#FBEEDC;
+    --danger:#B23B34;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:'Inter',sans-serif;}
+  body{display:flex;justify-content:center;padding:28px 16px;}
+  .shell{width:100%;max-width:980px;display:flex;height:calc(100vh - 56px);min-height:560px;gap:14px;}
+
+  .sidebar{width:230px;flex-shrink:0;background:var(--card);border:1px solid var(--border-soft);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;}
+  .sidebar-head{padding:14px 14px 10px;border-bottom:1px solid var(--border-soft);}
+  .newchat{width:100%;border:1px solid var(--border);background:var(--paper);color:var(--ink);border-radius:8px;padding:8px 10px;font-size:13px;font-family:'Inter',sans-serif;font-weight:500;cursor:pointer;text-align:left;}
+  .newchat:hover{background:var(--border-soft);}
+  .thread-list{flex:1;overflow-y:auto;padding:8px;}
+  .thread{display:flex;align-items:center;gap:6px;padding:8px 9px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--ink-soft);margin-bottom:2px;}
+  .thread:hover{background:var(--paper);}
+  .thread.active{background:var(--teal-soft);color:var(--teal);}
+  .thread .t-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .thread .t-del{opacity:0;font-size:14px;line-height:1;border:none;background:none;color:var(--ink-faint);cursor:pointer;padding:2px 4px;}
+  .thread:hover .t-del{opacity:1;}
+  .thread .t-del:hover{color:var(--danger);}
+
+  .app{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border-soft);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(29,39,51,0.04);}
+
+  header{padding:16px 20px 12px;border-bottom:1px solid var(--border-soft);display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0;}
+  .hamburger{display:none;border:none;background:none;cursor:pointer;color:var(--ink-soft);font-size:18px;padding:2px 4px;flex-shrink:0;}
+  .brand h1{font-family:'Fraunces',serif;font-weight:500;font-size:19px;margin:0;letter-spacing:-0.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  .switch-wrap{display:flex;align-items:center;gap:9px;flex-shrink:0;}
+  .keybtn{border:none;background:none;cursor:pointer;font-size:15px;padding:2px 4px;border-radius:6px;line-height:1;}
+  .keybtn:hover{background:var(--border-soft);}
+  .switch-label{font-size:12px;color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;}
+  .switch{position:relative;width:42px;height:24px;border-radius:20px;background:var(--border-soft);border:1px solid var(--border);cursor:pointer;flex-shrink:0;transition:background .15s ease;}
+  .switch.on{background:var(--amber);border-color:var(--amber);}
+  .switch::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s ease;box-shadow:0 1px 2px rgba(0,0,0,0.15);}
+  .switch.on::after{transform:translateX(18px);}
+
+  .rail{height:26px;display:flex;align-items:center;gap:8px;padding:0 20px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.02em;background:var(--teal-soft);color:var(--teal);border-bottom:1px solid var(--border-soft);flex-shrink:0;}
+  .rail.test{background:var(--amber-soft);color:var(--amber);}
+  .rail .dash{flex:1;height:1px;background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 8px);opacity:.5;}
+  .rail.test .dash{background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 6px);}
+
+  .messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px;}
+  .msg{display:flex;flex-direction:column;max-width:84%;}
+  .msg.user{align-self:flex-end;align-items:flex-end;}
+  .msg.assistant{align-self:flex-start;align-items:flex-start;}
+  .bubble{padding:10px 14px;border-radius:var(--radius);font-size:14.5px;line-height:1.6;}
+  .msg.user .bubble{background:var(--ink);color:#fff;border-bottom-right-radius:3px;white-space:pre-wrap;}
+  .msg.assistant .bubble{background:var(--paper);color:var(--ink);border-bottom-left-radius:3px;font-family:'Fraunces',serif;font-size:15.5px;}
+  .msg.assistant .bubble p{margin:0 0 10px;}
+  .msg.assistant .bubble p:last-child{margin-bottom:0;}
+  .msg.assistant .bubble code{font-family:'IBM Plex Mono',monospace;font-size:13px;background:var(--border-soft);padding:1px 5px;border-radius:4px;}
+  .msg.assistant .bubble pre{background:var(--ink);color:#c9d3dc;font-family:'IBM Plex Mono',monospace;font-size:12.5px;padding:10px 12px;border-radius:8px;overflow-x:auto;}
+  .msg.assistant .bubble pre code{background:none;padding:0;}
+  .msg.assistant .bubble ul,.msg.assistant .bubble ol{margin:0 0 10px;padding-left:20px;}
+  .msg .who{font-size:10.5px;color:var(--ink-faint);font-family:'IBM Plex Mono',monospace;margin:0 2px 4px;display:flex;align-items:center;gap:8px;}
+  .msg .copybtn{border:none;background:none;color:var(--ink-faint);cursor:pointer;font-size:10.5px;font-family:'IBM Plex Mono',monospace;opacity:0;padding:0;}
+  .msg:hover .copybtn{opacity:1;}
+  .msg .copybtn:hover{color:var(--teal);}
+  .msg.error .bubble{background:#FBEAEA;color:var(--danger);}
+  .retry-btn{margin-top:6px;border:1px solid var(--border);background:var(--card);color:var(--ink-soft);border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer;font-family:'Inter',sans-serif;}
+  .retry-btn:hover{background:var(--paper);}
+
+  .empty{margin:auto;text-align:center;color:var(--ink-faint);}
+  .empty h2{font-family:'Fraunces',serif;font-weight:500;font-size:17px;color:var(--ink-soft);margin:0 0 6px;}
+  .empty p{font-size:13px;margin:0;}
+
+  .typing{display:flex;gap:4px;padding:6px 2px;}
+  .typing span{width:6px;height:6px;border-radius:50%;background:var(--ink-faint);animation:bounce 1.1s infinite ease-in-out;}
+  .typing span:nth-child(2){animation-delay:.15s;}
+  .typing span:nth-child(3){animation-delay:.3s;}
+  @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.5;}30%{transform:translateY(-4px);opacity:1;}}
+
+  .composer{border-top:1px solid var(--border-soft);padding:12px 16px;display:flex;gap:10px;align-items:flex-end;flex-shrink:0;}
+  textarea{flex:1;resize:none;border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;font-family:'Inter',sans-serif;font-size:14.5px;color:var(--ink);background:var(--paper);max-height:140px;line-height:1.5;}
+  textarea:focus{outline:none;border-color:var(--ink-faint);}
+  button.send{border:none;background:var(--ink);color:#fff;border-radius:var(--radius);padding:10px 18px;font-family:'Inter',sans-serif;font-size:14px;font-weight:500;cursor:pointer;flex-shrink:0;}
+  button.send:disabled{opacity:.4;cursor:default;}
+  button.send:hover:not(:disabled){opacity:.88;}
+  button.send.stop{background:var(--danger);}
+
+  .devpanel{border-top:1px solid var(--border-soft);background:var(--paper);padding:14px 20px 16px;font-family:'IBM Plex Mono',monospace;flex-shrink:0;}
+  .devgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;}
+  .stat{background:var(--card);border:1px solid var(--border-soft);border-radius:8px;padding:8px 10px;}
+  .stat .k{font-size:10px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.04em;}
+  .stat .v{font-size:14px;color:var(--ink);margin-top:2px;}
+  .devpanel label{display:block;font-size:10px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;}
+  .sysprompt{width:100%;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:8px 10px;resize:vertical;min-height:44px;margin-bottom:10px;}
+  .sliderrow{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .sliderrow span{font-size:11px;color:var(--ink-soft);width:110px;flex-shrink:0;}
+  input[type=range]{flex:1;}
+  .raw{margin-top:4px;}
+  .raw summary{font-size:11px;color:var(--ink-soft);cursor:pointer;}
+  .raw pre{background:var(--ink);color:#c9d3dc;font-size:10.5px;padding:10px;border-radius:8px;overflow-x:auto;margin-top:6px;max-height:200px;}
+  .note{font-size:10.5px;color:var(--ink-faint);margin-top:10px;font-family:'Inter',sans-serif;line-height:1.5;}
+
+  .backdrop{display:none;position:fixed;inset:0;background:rgba(29,39,51,0.35);z-index:5;}
+
+  @media (max-width:760px){
+    body{padding:0;}
+    .shell{max-width:100%;height:100vh;min-height:0;gap:0;}
+    .app{border-radius:0;border:none;}
+    .hamburger{display:inline-block;}
+    .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:10;border-radius:0;transform:translateX(-100%);transition:transform .18s ease;width:250px;}
+    .sidebar.open{transform:translateX(0);}
+    .backdrop.open{display:block;}
+    .devgrid{grid-template-columns:1fr 1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="backdrop" id="backdrop"></div>
+<div class="shell">
+
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <button class="newchat" id="newChatBtn">+ new chat</button>
+    </div>
+    <div class="thread-list" id="threadList"></div>
+  </div>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <button class="hamburger" id="hamburger" aria-label="Toggle chat list">☰</button>
+        <h1 id="threadTitle">assistant</h1>
+      </div>
+      <div class="switch-wrap">
+        <button class="keybtn" id="keyBtn" aria-label="Set access key" title="Set access key">🔑</button>
+        <span class="switch-label" id="switchLabel">live</span>
+        <div class="switch" id="modeSwitch" role="button" aria-label="Toggle testing mode"></div>
+      </div>
+    </header>
+
+    <div class="rail" id="rail">
+      <span id="railText">live — normal conversation</span>
+      <span class="dash"></span>
+      <span id="railClock"></span>
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="devpanel" id="devPanel" style="display:none;">
+      <div class="devgrid">
+        <div class="stat"><div class="k">last latency</div><div class="v" id="statLatency">—</div></div>
+        <div class="stat"><div class="k">input tokens</div><div class="v" id="statIn">—</div></div>
+        <div class="stat"><div class="k">output tokens</div><div class="v" id="statOut">—</div></div>
+      </div>
+      <label for="sysInput">system prompt</label>
+      <textarea class="sysprompt" id="sysInput">You are a helpful, general-purpose assistant. Be clear and direct.</textarea>
+      <div class="sliderrow"><span>temperature <b id="tempVal">0.7</b></span><input type="range" id="tempSlider" min="0" max="1" step="0.05" value="0.7"></div>
+      <details class="raw" id="rawDetails">
+        <summary>raw last response</summary>
+        <pre id="rawOut">no request yet</pre>
+      </details>
+      <div class="note">Testing mode surfaces request and response internals for debugging. It does not remove or alter Claude's safety behavior — the model responds the same way in both modes.</div>
+    </div>
+
+    <div class="composer">
+      <textarea id="input" placeholder="message assistant…" rows="1"></textarea>
+      <button class="send" id="sendBtn">send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  marked.setOptions({ breaks: true });
+
+  const threadListEl = document.getElementById('threadList');
+  const messagesEl = document.getElementById('messages');
+  const threadTitleEl = document.getElementById('threadTitle');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('sendBtn');
+  const modeSwitch = document.getElementById('modeSwitch');
+  const switchLabel = document.getElementById('switchLabel');
+  const rail = document.getElementById('rail');
+  const railText = document.getElementById('railText');
+  const railClock = document.getElementById('railClock');
+  const devPanel = document.getElementById('devPanel');
+  const sysInput = document.getElementById('sysInput');
+  const tempSlider = document.getElementById('tempSlider');
+  const tempVal = document.getElementById('tempVal');
+  const statLatency = document.getElementById('statLatency');
+  const statIn = document.getElementById('statIn');
+  const statOut = document.getElementById('statOut');
+  const rawOut = document.getElementById('rawOut');
+  const newChatBtn = document.getElementById('newChatBtn');
+  const hamburger = document.getElementById('hamburger');
+  const sidebar = document.getElementById('sidebar');
+  const backdrop = document.getElementById('backdrop');
+  const keyBtn = document.getElementById('keyBtn');
+
+  function getAccessKey(){ return localStorage.getItem('accessKey') || ''; }
+  function setAccessKey(v){ if(v) localStorage.setItem('accessKey', v); else localStorage.removeItem('accessKey'); }
+  keyBtn.addEventListener('click', () => {
+    const current = getAccessKey();
+    const next = prompt('Access key (leave blank if this deployment has no password set):', current);
+    if(next !== null) setAccessKey(next.trim());
+  });
+
+  let testMode = false;
+  let generating = false;
+  let abortController = null;
+
+  let threads = [];
+  let activeId = null;
+
+  function uid(){ return Math.random().toString(36).slice(2, 10); }
+
+  function createThread(){
+    const t = { id: uid(), title: 'new chat', history: [] };
+    threads.unshift(t);
+    activeId = t.id;
+    renderThreadList();
+    renderMessages();
+    input.focus();
+  }
+
+  function getActive(){ return threads.find(t => t.id === activeId); }
+
+  function renderThreadList(){
+    threadListEl.innerHTML = '';
+    threads.forEach(t => {
+      const row = document.createElement('div');
+      row.className = 'thread' + (t.id === activeId ? ' active' : '');
+      const title = document.createElement('span');
+      title.className = 't-title';
+      title.textContent = t.title;
+      const del = document.createElement('button');
+      del.className = 't-del';
+      del.textContent = '×';
+      del.setAttribute('aria-label', 'Delete chat');
+      del.addEventListener('click', (e) => { e.stopPropagation(); deleteThread(t.id); });
+      row.appendChild(title);
+      row.appendChild(del);
+      row.addEventListener('click', () => { activeId = t.id; renderThreadList(); renderMessages(); closeSidebarMobile(); });
+      threadListEl.appendChild(row);
+    });
+  }
+
+  function deleteThread(id){
+    threads = threads.filter(t => t.id !== id);
+    if(threads.length === 0) createThread();
+    else{
+      if(activeId === id) activeId = threads[0].id;
+      renderThreadList();
+      renderMessages();
+    }
+  }
+
+  function renderMessages(){
+    const t = getActive();
+    messagesEl.innerHTML = '';
+    threadTitleEl.textContent = t.title;
+    if(t.history.length === 0){
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.innerHTML = '<h2>start a conversation</h2><p>ask anything below. flip the switch above for a developer view.</p>';
+      messagesEl.appendChild(empty);
+      return;
+    }
+    t.history.forEach((m, i) => addMessageEl(m.role, m.content, i, m.error));
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addMessageEl(role, text, index, isError){
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + role + (isError ? ' error' : '');
+    const who = document.createElement('div');
+    who.className = 'who';
+    const whoLabel = document.createElement('span');
+    whoLabel.textContent = role === 'user' ? 'you' : 'assistant';
+    who.appendChild(whoLabel);
+    if(!isError){
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'copybtn';
+      copyBtn.textContent = 'copy';
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(text).then(() => {
+          copyBtn.textContent = 'copied';
+          setTimeout(() => copyBtn.textContent = 'copy', 1200);
+        });
+      });
+      who.appendChild(copyBtn);
+    }
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if(role === 'assistant' && !isError){
+      bubble.innerHTML = marked.parse(text);
+    }else{
+      bubble.textContent = text;
+    }
+    wrap.appendChild(who);
+    wrap.appendChild(bubble);
+    if(isError){
+      const retry = document.createElement('button');
+      retry.className = 'retry-btn';
+      retry.textContent = 'retry';
+      retry.addEventListener('click', () => retryFrom(index));
+      wrap.appendChild(retry);
+    }
+    messagesEl.appendChild(wrap);
+    return bubble;
+  }
+
+  function updateClock(){
+    if(!testMode) return;
+    const d = new Date();
+    railClock.textContent = d.toTimeString().slice(0,8);
+  }
+  setInterval(updateClock, 1000);
+
+  modeSwitch.addEventListener('click', () => {
+    testMode = !testMode;
+    modeSwitch.classList.toggle('on', testMode);
+    switchLabel.textContent = testMode ? 'test' : 'live';
+    rail.classList.toggle('test', testMode);
+    railText.textContent = testMode ? 'test — sandbox, debug view on' : 'live — normal conversation';
+    devPanel.style.display = testMode ? 'block' : 'none';
+    railClock.style.display = testMode ? 'inline' : 'none';
+    if(!testMode) railClock.textContent = '';
+  });
+  railClock.style.display = 'none';
+
+  tempSlider.addEventListener('input', () => { tempVal.textContent = tempSlider.value; });
+
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+  });
+  input.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); send(); }
+  });
+  sendBtn.addEventListener('click', () => { generating ? stopGenerating() : send(); });
+
+  newChatBtn.addEventListener('click', createThread);
+  hamburger.addEventListener('click', () => { sidebar.classList.add('open'); backdrop.classList.add('open'); });
+  backdrop.addEventListener('click', closeSidebarMobile);
+  function closeSidebarMobile(){ sidebar.classList.remove('open'); backdrop.classList.remove('open'); }
+
+  function setGenerating(on){
+    generating = on;
+    sendBtn.textContent = on ? 'stop' : 'send';
+    sendBtn.classList.toggle('stop', on);
+    input.disabled = on;
+  }
+
+  function stopGenerating(){
+    if(abortController) abortController.abort();
+  }
+
+  async function send(){
+    const text = input.value.trim();
+    if(!text || generating) return;
+    input.value = '';
+    input.style.height = 'auto';
+
+    const t = getActive();
+    if(t.history.length === 0) t.title = text.slice(0, 32) + (text.length > 32 ? '…' : '');
+    t.history.push({ role: 'user', content: text });
+    renderMessages();
+    renderThreadList();
+
+    await requestReply(t);
+  }
+
+  function retryFrom(index){
+    const t = getActive();
+    t.history = t.history.slice(0, index);
+    renderMessages();
+    requestReply(t);
+  }
+
+  async function requestReply(t){
+    setGenerating(true);
+    abortController = new AbortController();
+
+    messagesEl.querySelector('.empty')?.remove();
+    const typingWrap = document.createElement('div');
+    typingWrap.className = 'msg assistant';
+    typingWrap.innerHTML = '<div class="who">assistant</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>';
+    messagesEl.appendChild(typingWrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+
+    const t0 = performance.now();
+    try{
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-access-key': getAccessKey()
+        },
+        signal: abortController.signal,
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          system: sysInput.value,
+          temperature: parseFloat(tempSlider.value),
+          messages: t.history.map(m => ({ role: m.role, content: m.content }))
+        })
+      });
+      const data = await res.json();
+      const t1 = performance.now();
+
+      if(res.status === 401){
+        throw new Error('Access key rejected. Tap the 🔑 button to set the correct key.');
+      }
+      if(data.error){
+        throw new Error(data.error.message || 'API error');
+      }
+
+      const replyText = (data.content || [])
+        .map(b => b.type === 'text' ? b.text : '')
+        .filter(Boolean)
+        .join('\n') || '(no text content returned)';
+
+      t.history.push({ role: 'assistant', content: replyText });
+      renderMessages();
+
+      if(testMode){
+        statLatency.textContent = Math.round(t1 - t0) + ' ms';
+        statIn.textContent = data.usage ? data.usage.input_tokens : '—';
+        statOut.textContent = data.usage ? data.usage.output_tokens : '—';
+        rawOut.textContent = JSON.stringify(data, null, 2);
+      }
+    }catch(err){
+      const msg = err.name === 'AbortError' ? 'stopped.' : ('something went wrong reaching the model: ' + err.message);
+      t.history.push({ role: 'assistant', content: msg, error: true });
+      renderMessages();
+      if(testMode) rawOut.textContent = String(err);
+    }finally{
+      setGenerating(false);
+      abortController = null;
+      input.focus();
+    }
+  }
+
+  createThread();
+</script>
+</body>
+</html>
